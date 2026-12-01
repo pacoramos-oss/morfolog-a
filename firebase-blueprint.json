@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Perfil privado del estudiante autenticado con Google, progreso acumulado y plan de estudio sincronizado.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Identificador único de Firebase Auth.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nombre público del estudiante procedente de su cuenta de Google.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Correo electrónico verificado del usuario (PII privada, solo accesible por el propietario).",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL opcional del avatar de Google del estudiante.",
+          "maxLength": 500
+        },
+        "progress": {
+          "type": "object",
+          "description": "Estado de progreso morfológico (XP, rachas, insignias y precisión por categoría)."
+        },
+        "studyPlan": {
+          "type": "object",
+          "description": "Plan de estudio semanal, metas diarias/semanales y registro de actividad diaria."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor cuando se creó la cuenta."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor de la última sincronización."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "progress",
+        "studyPlan",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Registro individual de cada sesión de aprendizaje y práctica realizada por un estudiante autenticado.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador de la sesión.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "UID del propietario de la sesión.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"],
+          "description": "Estado de la sesión; una vez completada queda bloqueada.",
+          "maxLength": 20
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["explore", "practice", "mixed", "lab", "planner"],
+          "description": "Último modo de actividad realizado en la sesión.",
+          "maxLength": 20
+        },
+        "exercisesCompleted": {
+          "type": "integer",
+          "description": "Número total de ejercicios respondidos durante esta sesión."
+        },
+        "correctAnswers": {
+          "type": "integer",
+          "description": "Número total de aciertos conseguidos en esta sesión."
+        },
+        "xpEarned": {
+          "type": "integer",
+          "description": "Puntos de experiencia (XP) ganados durante esta sesión."
+        },
+        "categoriesPracticed": {
+          "type": "array",
+          "description": "Lista acotada (máx. 7) de identificadores de categorías trabajadas en esta sesión."
+        },
+        "activities": {
+          "type": "array",
+          "description": "Resumen acotado (máx. 30) de las acciones realizadas en esta sesión."
+        },
+        "lastActivitySummary": {
+          "type": "string",
+          "description": "Descripción breve de la última actividad registrada en la sesión.",
+          "maxLength": 160
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor al iniciar la sesión."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor de la última actividad en la sesión."
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "status",
+        "mode",
+        "exercisesCompleted",
+        "correctAnswers",
+        "xpEarned",
+        "categoriesPracticed",
+        "activities",
+        "lastActivitySummary",
+        "startedAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Documento privado del estudiante con su información de perfil, progreso morfológico y plan de estudio."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/StudySession"
+      },
+      "description": "Subcolección de sesiones de estudio del usuario para llevar seguimiento de lo que realiza en cada sesión."
+    }
+  }
+}

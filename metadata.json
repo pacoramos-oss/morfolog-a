@@ -1,0 +1,8 @@
+{
+  "name": "MorfoLab Primaria",
+  "description": "Aplicación educativa interactiva para aprender y practicar morfología española en Primaria: sustantivos, adjetivos, determinantes, adverbios, verbos, conjunciones y preposiciones.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,271 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidCategoryProgress(catProg) {
+      return catProg is map
+        && catProg.keys().hasAll(['levels', 'answered', 'correct'])
+        && catProg.keys().hasOnly(['levels', 'answered', 'correct'])
+        && catProg.answered is int && catProg.answered >= 0 && catProg.answered <= 100000
+        && catProg.correct is int && catProg.correct >= 0 && catProg.correct <= catProg.answered
+        && catProg.levels is map
+        && catProg.levels.keys().hasAll(['1', '2', '3'])
+        && catProg.levels.keys().hasOnly(['1', '2', '3'])
+        && (catProg.levels['1'] == null || (catProg.levels['1'] is int && catProg.levels['1'] >= 0 && catProg.levels['1'] <= 100))
+        && (catProg.levels['2'] == null || (catProg.levels['2'] is int && catProg.levels['2'] >= 0 && catProg.levels['2'] <= 100))
+        && (catProg.levels['3'] == null || (catProg.levels['3'] is int && catProg.levels['3'] >= 0 && catProg.levels['3'] <= 100));
+    }
+
+    function isValidProgressState(prog) {
+      return prog is map
+        && prog.keys().hasAll([
+          'xp', 'streak', 'bestStreak', 'totalAnswered', 'totalCorrect',
+          'mixedCompleted', 'badges', 'progress'
+        ])
+        && prog.keys().hasOnly([
+          'xp', 'streak', 'bestStreak', 'totalAnswered', 'totalCorrect',
+          'mixedCompleted', 'badges', 'progress'
+        ])
+        && prog.xp is int && prog.xp >= 0 && prog.xp <= 1000000
+        && prog.streak is int && prog.streak >= 0 && prog.streak <= 100000
+        && prog.bestStreak is int && prog.bestStreak >= 0 && prog.bestStreak <= 100000
+        && prog.totalAnswered is int && prog.totalAnswered >= 0 && prog.totalAnswered <= 100000
+        && prog.totalCorrect is int && prog.totalCorrect >= 0 && prog.totalCorrect <= prog.totalAnswered
+        && prog.mixedCompleted is int && prog.mixedCompleted >= 0 && prog.mixedCompleted <= 100000
+        && prog.badges is list
+        && prog.badges.size() <= 10
+        && (prog.badges.size() == 0 || (prog.badges[0] is string && prog.badges[0].size() <= 40))
+        && prog.progress is map
+        && prog.progress.keys().hasAll([
+          'sustantivos', 'adjetivos', 'determinantes', 'adverbios',
+          'verbos', 'conjunciones', 'preposiciones'
+        ])
+        && prog.progress.keys().hasOnly([
+          'sustantivos', 'adjetivos', 'determinantes', 'adverbios',
+          'verbos', 'conjunciones', 'preposiciones'
+        ])
+        && isValidCategoryProgress(prog.progress.sustantivos)
+        && isValidCategoryProgress(prog.progress.adjetivos)
+        && isValidCategoryProgress(prog.progress.determinantes)
+        && isValidCategoryProgress(prog.progress.adverbios)
+        && isValidCategoryProgress(prog.progress.verbos)
+        && isValidCategoryProgress(prog.progress.conjunciones)
+        && isValidCategoryProgress(prog.progress.preposiciones);
+    }
+
+    function isValidStudyPlan(plan) {
+      return plan is map
+        && plan.keys().hasAll([
+          'goalFrequency', 'dailyGoalExercises', 'weeklyGoalExercises',
+          'remindersEnabled', 'scheduleByDay', 'activityLog'
+        ])
+        && plan.keys().hasOnly([
+          'goalFrequency', 'dailyGoalExercises', 'weeklyGoalExercises',
+          'remindersEnabled', 'scheduleByDay', 'activityLog'
+        ])
+        && plan.goalFrequency is string
+        && plan.goalFrequency.size() <= 16
+        && plan.goalFrequency in ['daily', 'weekly']
+        && plan.dailyGoalExercises is int
+        && plan.dailyGoalExercises >= 1 && plan.dailyGoalExercises <= 30
+        && plan.weeklyGoalExercises is int
+        && plan.weeklyGoalExercises >= 1 && plan.weeklyGoalExercises <= 100
+        && plan.remindersEnabled is bool
+        && plan.scheduleByDay is map
+        && plan.scheduleByDay.keys().hasAll(['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'])
+        && plan.scheduleByDay.keys().hasOnly(['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom'])
+        && plan.scheduleByDay.lun is list && plan.scheduleByDay.lun.size() <= 7
+        && plan.scheduleByDay.mar is list && plan.scheduleByDay.mar.size() <= 7
+        && plan.scheduleByDay.mie is list && plan.scheduleByDay.mie.size() <= 7
+        && plan.scheduleByDay.jue is list && plan.scheduleByDay.jue.size() <= 7
+        && plan.scheduleByDay.vie is list && plan.scheduleByDay.vie.size() <= 7
+        && plan.scheduleByDay.sab is list && plan.scheduleByDay.sab.size() <= 7
+        && plan.scheduleByDay.dom is list && plan.scheduleByDay.dom.size() <= 7
+        && plan.activityLog is map
+        && plan.activityLog.size() <= 366;
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'progress', 'studyPlan', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'progress', 'studyPlan', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && isValidProgressState(data.progress)
+        && isValidStudyPlan(data.studyPlan)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudySession(data, sessionId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'status', 'mode', 'exercisesCompleted', 'correctAnswers',
+          'xpEarned', 'categoriesPracticed', 'activities', 'lastActivitySummary',
+          'startedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'status', 'mode', 'exercisesCompleted', 'correctAnswers',
+          'xpEarned', 'categoriesPracticed', 'activities', 'lastActivitySummary',
+          'startedAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == sessionId
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.status is string && data.status.size() <= 20 && data.status in ['active', 'completed']
+        && data.mode is string && data.mode.size() <= 20 && data.mode in ['explore', 'practice', 'mixed', 'lab', 'planner']
+        && data.exercisesCompleted is int && data.exercisesCompleted >= 0 && data.exercisesCompleted <= 5000
+        && data.correctAnswers is int && data.correctAnswers >= 0 && data.correctAnswers <= data.exercisesCompleted
+        && data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 50000
+        && data.categoriesPracticed is list
+        && data.categoriesPracticed.size() <= 7
+        && (data.categoriesPracticed.size() == 0 || (data.categoriesPracticed[0] is string && data.categoriesPracticed[0].size() <= 32))
+        && data.activities is list
+        && data.activities.size() <= 30
+        && (data.activities.size() == 0 || (data.activities[0] is string && data.activities[0].size() <= 120))
+        && data.lastActivitySummary is string
+        && data.lastActivitySummary.size() <= 160
+        && data.startedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (PII Isolated, Owner-Only) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isEmailVerified() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isEmailVerified()
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && isOwner(userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isEmailVerified()
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && isOwner(userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update profile metadata
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']) ||
+          // Action 2: Update morphology progress
+          incoming().diff(existing()).affectedKeys().hasOnly(['progress', 'updatedAt']) ||
+          // Action 3: Update study plan
+          incoming().diff(existing()).affectedKeys().hasOnly(['studyPlan', 'updatedAt']) ||
+          // Action 4: Full profile & state sync
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'progress', 'studyPlan', 'updatedAt'])
+        );
+
+      allow delete: if isSignedIn()
+        && isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId);
+
+      // --- Subcollection: /users/{userId}/sessions/{sessionId} ---
+      match /sessions/{sessionId} {
+        allow get: if isSignedIn()
+          && isEmailVerified()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isSignedIn()
+          && isEmailVerified()
+          && isOwner(userId)
+          && existing().uid == request.auth.uid;
+
+        allow create: if isSignedIn()
+          && isEmailVerified()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidStudySession(incoming(), sessionId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().status == 'active'
+          && incoming().startedAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isSignedIn()
+          && isEmailVerified()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidStudySession(incoming(), sessionId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && existing().status != 'completed'
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().startedAt == existing().startedAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action 1: Record activity in active session
+            (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly([
+              'mode', 'exercisesCompleted', 'correctAnswers', 'xpEarned',
+              'categoriesPracticed', 'activities', 'lastActivitySummary', 'updatedAt'
+            ])) ||
+            // Action 2: Complete/close session (terminal state)
+            (incoming().status == 'completed' && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'mode', 'exercisesCompleted', 'correctAnswers', 'xpEarned',
+              'categoriesPracticed', 'activities', 'lastActivitySummary', 'updatedAt'
+            ]))
+          );
+
+        allow delete: if isSignedIn()
+          && isEmailVerified()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+  }
+}
